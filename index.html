@@ -285,6 +285,8 @@ h2{
 .real-line.show{opacity:.92;transform:none;filter:none}
 @media (prefers-reduced-motion:reduce){.real-line{transition:none;opacity:.92;transform:none;filter:none}}
 #sound.on{color:var(--gold);border-color:rgba(246,200,106,.45)}
+#sound.hint{animation:sndHint 2.6s ease-in-out infinite}
+@keyframes sndHint{0%,100%{border-color:rgba(246,200,106,.25);color:rgba(246,200,106,.65)}50%{border-color:rgba(246,200,106,.85);color:var(--gold)}}
 
 /* شاشات أوسع */
 @media (min-width:700px){
@@ -683,10 +685,12 @@ h2{
           if (wantPlay && !muted) { try { e.target.playVideo(); } catch (err) {} }
         },
         onStateChange: (e) => {
+          if (window.YT && e.data === YT.PlayerState.PLAYING && soundBtn) soundBtn.classList.remove('hint');
           if (SONG.end && window.YT && e.data === YT.PlayerState.ENDED) {
             try { e.target.seekTo(SONG.start || 0, true); e.target.playVideo(); } catch (err) {}
           }
-        }
+        },
+        onError: () => { if (soundBtn) { soundBtn.classList.remove('on'); soundBtn.classList.add('hint'); } }
       }
     });
   }
@@ -712,6 +716,12 @@ h2{
     armed = true;
     playSong();
     paintBtn();
+    setTimeout(() => {
+      if (muted || !soundBtn) return;
+      let st = null;
+      try { st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : null; } catch (err) {}
+      if (st !== 1 && st !== 3) soundBtn.classList.add('hint');
+    }, 6000);
   }
 
   if (soundBtn) {
