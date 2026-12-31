@@ -661,7 +661,7 @@ h2{
 
   /* ================= الأغنية (يوتيوب) ================= */
   // «إحلو عمري» — ميادة الحناوي. لو المطلوب مقطع: ظبّط start و end بالثواني.
-  const SONG = { id: 'J3LV1dwHs6g', start: 0, end: null };
+  const SONG = { id: 'J3LV1dwHs6g', start: 266, end: null };
   let apiReady = false, ytPlayer = null, ytReady = false, wantPlay = false, armed = false;
   let muted = (() => { try { return localStorage.getItem('fr_mute') === '1'; } catch (e) { return false; } })();
 
@@ -693,7 +693,10 @@ h2{
         onReady: (e) => {
           ytReady = true;
           try { e.target.setVolume(45); } catch (err) {}
-          if (wantPlay && !muted) { try { e.target.playVideo(); } catch (err) {} }
+          if (wantPlay && !muted) {
+            try { if (SONG.start && e.target.getCurrentTime() < SONG.start - 1) e.target.seekTo(SONG.start, true); } catch (err) {}
+            try { e.target.playVideo(); } catch (err) {}
+          }
         },
         onStateChange: (e) => {
           if (window.YT && e.data === YT.PlayerState.PLAYING && soundBtn) soundBtn.classList.remove('hint');
@@ -719,7 +722,13 @@ h2{
     if (muted) return;
     wantPlay = true;
     if (!ytPlayer) { buildPlayer(); return; }
-    if (ytReady) { try { ytPlayer.playVideo(); } catch (err) {} }
+    if (ytReady) {
+      try {
+        const t = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+        if (SONG.start && t < SONG.start - 1) ytPlayer.seekTo(SONG.start, true);
+      } catch (err) {}
+      try { ytPlayer.playVideo(); } catch (err) {}
+    }
   }
 
   function arm() {
