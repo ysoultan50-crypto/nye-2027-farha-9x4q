@@ -262,17 +262,28 @@ h2{
 @keyframes drop{0%,100%{opacity:.25;transform:translateY(-4px)}50%{opacity:.9;transform:translateY(4px)}}
 
 /* زر الصوت */
+#topbar{
+  position:fixed;top:0;inset-inline:0;z-index:7;
+  height:calc(54px + env(safe-area-inset-top));
+  padding:calc(env(safe-area-inset-top) + 6px) 12px 0;
+  display:flex;align-items:flex-start;
+  background:none;
+  pointer-events:none;transition:opacity .45s ease;
+}
+#topbar.scrolling{opacity:.25}
+#sound.busy{opacity:0;pointer-events:none}
 #sound{
-  position:fixed;inset-inline-start:16px;bottom:calc(16px + env(safe-area-inset-bottom));
-  z-index:7;width:44px;height:44px;border-radius:50%;
+  position:relative;z-index:1;pointer-events:auto;
+  width:38px;height:38px;border-radius:50%;
   border:1px solid rgba(255,255,255,.16);
   background:rgba(10,12,22,.55);
   color:rgba(244,239,230,.6);
-  font-size:15px;line-height:1;
+  font-size:14px;line-height:1;
   backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
   display:flex;align-items:center;justify-content:center;
-  cursor:pointer;transition:color .3s, border-color .3s, transform .3s;
+  cursor:pointer;transition:color .3s, border-color .3s, transform .3s, opacity .45s ease;
 }
+
 #sound:active{transform:scale(.94)}
 #ytbox{position:fixed;left:-9999px;top:0;width:320px;height:180px;opacity:.01;pointer-events:none;z-index:0}
 .real-line{
@@ -414,7 +425,7 @@ h2{
   </div>
 </main>
 
-<button id="sound" aria-label="تشغيل الموسيقى">♪</button>
+<div id="topbar"><button id="sound" aria-label="تشغيل الموسيقى">♪</button></div>
 <div id="ytbox" aria-hidden="true"><div id="ytplayer"></div></div>
 
 <script>/* ===== ليلة رأس السنة ٢٠٢٧ ===== */
@@ -729,6 +740,10 @@ h2{
     soundBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       armed = true;
+      let st = null;
+      try { st = (ytReady && ytPlayer.getPlayerState) ? ytPlayer.getPlayerState() : null; } catch (err) {}
+      const playing = (st === 1 || st === 3);
+      if (!playing && !muted) { playSong(); paintBtn(); return; }
       muted = !muted;
       try { localStorage.setItem('fr_mute', muted ? '1' : '0'); } catch (err) {}
       if (muted) {
@@ -761,7 +776,7 @@ h2{
       fireShow(reduce ? 0 : 7);
       setTimeout(() => { if (gate) gate.style.display = 'none'; }, 1500);
       revealPass();
-      if (!armed && !muted) { /* الموسيقى تحتاج لمسة */ }
+      if (!armed && !muted && soundBtn) soundBtn.classList.add('hint');
     };
 
     if (reduce) { setTimeout(reveal, 600); return; }
@@ -780,6 +795,7 @@ h2{
 
   /* ================= الظهور عند التمرير ================= */
   function revealPass() {
+    if (window.__sndProbe) window.__sndProbe();
     const vh = window.innerHeight || 800;
     const secs = document.querySelectorAll('.sec');
     let best = null, bestD = 1e9;
@@ -826,7 +842,7 @@ h2{
   /* ================= الرسالة المكتوبة ================= */
   const LETTER = [
     'فرحة،',
-    'من أول نقطة بعتتيها، وأنا حاسس إن الكلام معاكي مختلف.',
+    'من أول نقطة بعتّيهالي، وأنا حاسس إن الكلام معاكي مختلف.',
     'عرفتك في أيام قليلة، بس بحس إني عارفك من زمان.',
     'جيتيلي في وقت كنت مخنوق فيه، وبرتاح أول ما بكلمك.',
     '٢٠٢٦ خلصت، وأنا عايز أقولك حاجة واحدة:',
@@ -861,6 +877,37 @@ h2{
     sizeCanvases();
     window.addEventListener('resize', () => { sizeCanvases(); if (spellState !== 'off') { spellState = 'off'; spell = []; } });
     requestAnimationFrame(drawSky);
+    let sndT = null;
+    const topbar = document.getElementById('topbar');
+    const textSel = 'p,h1,h2,h3,li,.big-line,.wish,.quote,.sign,.her-echo,.days-label,#letter,.card,.foot,.kicker,.lead,.small';
+    function sndProbe() {
+      if (!soundBtn) return;
+      const r = soundBtn.getBoundingClientRect();
+      const pts = [
+        [r.left + r.width / 2, r.top + r.height / 2],
+        [r.left + 3, r.top + r.height / 2],
+        [r.right - 3, r.top + r.height / 2],
+        [r.left + r.width / 2, r.top + 3],
+        [r.left + r.width / 2, r.bottom - 3]
+      ];
+      let isText = false;
+      for (const p of pts) {
+        let els = [];
+        try { els = document.elementsFromPoint(p[0], p[1]) || []; } catch (err) {}
+        const under = els.find(el => el !== soundBtn && !soundBtn.contains(el) && el !== topbar && el !== document.documentElement);
+        if (under && under.closest && under.closest(textSel)) { isText = true; break; }
+      }
+      soundBtn.classList.toggle('busy', isText);
+    }
+    window.__sndProbe = sndProbe;
+    window.addEventListener('scroll', () => {
+      if (topbar) {
+        topbar.classList.add('scrolling');
+        clearTimeout(sndT);
+        sndT = setTimeout(() => topbar.classList.remove('scrolling'), 650);
+      }
+      sndProbe();
+    }, { passive: true });
     window.addEventListener('scroll', revealPass, { passive: true });
     window.addEventListener('resize', revealPass);
     setInterval(revealPass, 500);
