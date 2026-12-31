@@ -667,6 +667,7 @@ h2{
 
   function buildPlayer() {
     if (ytPlayer || !apiReady || !window.YT || !YT.Player) return;
+    if (!document.getElementById('ytplayer')) { window.__ytErr = 'no-div'; return; }
     const vars = {
       autoplay: 0, controls: 0, disablekb: 1, fs: 0, playsinline: 1,
       modestbranding: 1, rel: 0, iv_load_policy: 3, start: SONG.start || 0
@@ -690,7 +691,14 @@ h2{
     });
   }
 
-  window.onYouTubeIframeAPIReady = function () { apiReady = true; buildPlayer(); };
+  window.onYouTubeIframeAPIReady = function () { apiReady = true; try { buildPlayer(); } catch (err) { window.__ytErr = String(err); } };
+  window.__song = () => ({
+    apiReady, ytReady, has: !!ytPlayer, err: window.__ytErr || null,
+    state: (ytReady && ytPlayer.getPlayerState) ? ytPlayer.getPlayerState() : null,
+    t: (ytReady && ytPlayer.getCurrentTime) ? Math.round(ytPlayer.getCurrentTime()) : null,
+    dur: (ytReady && ytPlayer.getDuration) ? Math.round(ytPlayer.getDuration()) : null,
+    muted, armed
+  });
 
   function playSong() {
     if (muted) return;
