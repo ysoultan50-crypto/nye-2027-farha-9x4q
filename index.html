@@ -336,7 +336,7 @@ h2{
       <div class="sep">:</div>
       <div class="unit"><b id="cs">٠٠</b><small>ثانية</small></div>
     </div>
-    <p id="gateHint"><span>دوسي في أي مكان… وفي أغنية مستنياكي ♪</span></p>
+    <p id="gateHint"><span>أغنية مستنياكي ♪</span></p>
   </div>
 </div>
 
@@ -662,8 +662,9 @@ h2{
   /* ================= الأغنية (يوتيوب) ================= */
   // «إحلو عمري» — ميادة الحناوي. لو المطلوب مقطع: ظبّط start و end بالثواني.
   const SONG = { id: 'J3LV1dwHs6g', start: 266, end: null };
-  let apiReady = false, ytPlayer = null, ytReady = false, wantPlay = false, armed = false;
+  let apiReady = false, ytPlayer = null, ytReady = false, armed = false, autoSilent = false;
   let muted = (() => { try { return localStorage.getItem('fr_mute') === '1'; } catch (e) { return false; } })();
+  function saveMute() { try { localStorage.setItem('fr_mute', muted ? '1' : '0'); } catch (e) {} }
 
   (function loadYT() {
     const sc = document.createElement('script');
@@ -678,11 +679,18 @@ h2{
     else { soundBtn.classList.add('on'); soundBtn.setAttribute('aria-label', 'إسكات الأغنية'); }
   }
 
+  function ensureStart() {
+    if (!ytReady || !ytPlayer) return;
+    let t = 0, d = 0, st = null;
+    try { t = ytPlayer.getCurrentTime(); d = ytPlayer.getDuration(); st = ytPlayer.getPlayerState(); } catch (err) {}
+    if (st === 0 || (d && t > d - 90)) { try { ytPlayer.seekTo(SONG.start, true); } catch (err) {} }
+  }
+
   function buildPlayer() {
     if (ytPlayer || !apiReady || !window.YT || !YT.Player) return;
     if (!document.getElementById('ytplayer')) { window.__ytErr = 'no-div'; return; }
     const vars = {
-      autoplay: 0, controls: 0, disablekb: 1, fs: 0, playsinline: 1,
+      autoplay: 1, controls: 0, disablekb: 1, fs: 0, playsinline: 1,
       modestbranding: 1, rel: 0, iv_load_policy: 3, start: SONG.start || 0
     };
     if (SONG.end) vars.end = SONG.end;
@@ -693,10 +701,19 @@ h2{
         onReady: (e) => {
           ytReady = true;
           try { e.target.setVolume(45); } catch (err) {}
-          if (wantPlay && !muted) {
-            try { if (SONG.start && e.target.getCurrentTime() < SONG.start - 1) e.target.seekTo(SONG.start, true); } catch (err) {}
-            try { e.target.playVideo(); } catch (err) {}
-          }
+          if (muted) { try { e.target.mute(); } catch (err) {} }
+          try { e.target.playVideo(); } catch (err) {}
+          // لو المتصفح رفض الصوت، نكمّل مكتوم (مسموح دايمًا) وأول لمسة تفتح الصوت
+          setTimeout(() => {
+            if (muted || autoSilent) return;
+            let st = null;
+            try { st = e.target.getPlayerState(); } catch (err) {}
+            if (st !== 1 && st !== 3) {
+              autoSilent = true;
+              try { e.target.mute(); } catch (err) {}
+              try { e.target.playVideo(); } catch (err) {}
+            }
+          }, 1700);
         },
         onStateChange: (e) => {
           if (window.YT && e.data === YT.PlayerState.PLAYING && soundBtn) soundBtn.classList.remove('hint');
@@ -715,33 +732,21 @@ h2{
     state: (ytReady && ytPlayer.getPlayerState) ? ytPlayer.getPlayerState() : null,
     t: (ytReady && ytPlayer.getCurrentTime) ? Math.round(ytPlayer.getCurrentTime()) : null,
     dur: (ytReady && ytPlayer.getDuration) ? Math.round(ytPlayer.getDuration()) : null,
-    muted, armed
+    pm: (ytReady && ytPlayer.isMuted) ? ytPlayer.isMuted() : null,
+    muted, armed, autoSilent
   });
 
-  function playSong() {
-    if (muted) return;
-    wantPlay = true;
-    if (!ytPlayer) { buildPlayer(); return; }
-    if (ytReady) {
-      try {
-        const t = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
-        if (SONG.start && t < SONG.start - 1) ytPlayer.seekTo(SONG.start, true);
-      } catch (err) {}
-      try { ytPlayer.playVideo(); } catch (err) {}
-    }
-  }
-
-  function arm() {
-    if (armed) return;
+  // أول تفاعل حقيقي (لمسة/سكرول/كيبورد) يفتح الصوت لو كان مكتوم غصب عننا
+  function wakeAudio() {
     armed = true;
-    playSong();
+    if (muted) return;
+    if (autoSilent) {
+      autoSilent = false;
+      try { ytPlayer.unMute(); ytPlayer.setVolume(45); } catch (err) {}
+    }
+    ensureStart();
+    if (ytReady) { try { ytPlayer.playVideo(); } catch (err) {} }
     paintBtn();
-    setTimeout(() => {
-      if (muted || !soundBtn) return;
-      let st = null;
-      try { st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : null; } catch (err) {}
-      if (st !== 1 && st !== 3) soundBtn.classList.add('hint');
-    }, 6000);
   }
 
   if (soundBtn) {
@@ -752,22 +757,26 @@ h2{
       let st = null;
       try { st = (ytReady && ytPlayer.getPlayerState) ? ytPlayer.getPlayerState() : null; } catch (err) {}
       const playing = (st === 1 || st === 3);
-      if (!playing && !muted) { playSong(); paintBtn(); return; }
+      if (!playing && !muted) { wakeAudio(); return; }
       muted = !muted;
-      try { localStorage.setItem('fr_mute', muted ? '1' : '0'); } catch (err) {}
+      saveMute();
       if (muted) {
-        if (ytReady) { try { ytPlayer.pauseVideo(); } catch (err) {} }
+        autoSilent = false;
+        try { ytPlayer.mute(); ytPlayer.pauseVideo(); } catch (err) {}
         paintBtn();
       } else {
-        playSong();
+        autoSilent = false;
+        try { ytPlayer.unMute(); ytPlayer.setVolume(45); } catch (err) {}
+        ensureStart();
+        if (ytReady) { try { ytPlayer.playVideo(); } catch (err) {} }
         paintBtn();
       }
     });
     paintBtn();
   }
 
-  ['pointerdown', 'touchstart', 'keydown'].forEach(ev =>
-    window.addEventListener(ev, () => { if (!armed) arm(); }, { passive: true })
+  ['pointerdown', 'touchstart', 'keydown', 'scroll', 'wheel'].forEach(ev =>
+    window.addEventListener(ev, () => { if (!armed || autoSilent) wakeAudio(); }, { passive: true })
   );
 
   /* ================= فتح الصفحة ================= */
@@ -785,7 +794,6 @@ h2{
       fireShow(reduce ? 0 : 7);
       setTimeout(() => { if (gate) gate.style.display = 'none'; }, 1500);
       revealPass();
-      if (!armed && !muted && soundBtn) soundBtn.classList.add('hint');
     };
 
     if (reduce) { setTimeout(reveal, 600); return; }
