@@ -461,6 +461,7 @@ h2{
   let W = 0, H = 0, dpr = 1;
   let stars = [];          // نجوم الخلفية
   let spell = [];          // نجوم الاسم
+  const SPELL_N = 900;     // عدد نجوم الاسم (الكلمة التانية بتاخدهم كلهم)
   let spellState = 'off';  // off | forming | hold | fade
   let spellAlpha = 1;
   let spellHold = 1.9;
@@ -548,6 +549,21 @@ h2{
         tw: Math.random() * 6.2832
       });
     }
+    /* نجوم زيادة مستخبية برة الشاشة، بتنزل تكمّل الكلمة التانية */
+    for (let i = g.pts.length; i < SPELL_N; i++) {
+      const edge = Math.floor(Math.random() * 4);
+      let x, y;
+      if (edge === 0) { x = Math.random() * W; y = -30; }
+      else if (edge === 1) { x = W + 30; y = Math.random() * H; }
+      else if (edge === 2) { x = Math.random() * W; y = H + 30; }
+      else { x = -30; y = Math.random() * H; }
+      spell.push({
+        x, y, tx: x, ty: y,
+        r: 1.0 + Math.random() * 0.9,
+        delay: Math.random() * 0.3,
+        tw: Math.random() * 6.2832
+      });
+    }
     spellState = 'forming';
     spellAlpha = 1;
     spellHold = 1.9;
@@ -555,13 +571,36 @@ h2{
     formT = 0;
   }
 
+  /* تخطيط بكادر على قد الكلمة بالظبط، وبعرض الشاشة */
+  function wordLayoutFit(word, widthFrac, count) {
+    const res = namePoints(word, count || SPELL_N);
+    if (!res) return null;
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (const p of res.pts) {
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1];
+      if (p[1] > maxY) maxY = p[1];
+    }
+    const bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
+    const scale = Math.min((W * widthFrac) / bw, (H * 0.26) / bh);
+    return {
+      pts: res.pts,
+      scale,
+      ox: (W - bw * scale) / 2 - minX * scale,
+      oy: (H - bh * scale) / 2 - H * 0.03 - minY * scale
+    };
+  }
+
   /* نفس النجوم تسيب «فرحة» وتعيد التكوين على كلمة تانية */
   function morphName(word, hold) {
-    const g = wordLayout(word);
+    const g = wordLayoutFit(word, 0.80);
     if (!g || !spell.length) return;
     for (let i = 0; i < spell.length; i++) {
-      spell[i].tx = g.ox + g.pts[i][0] * g.scale;
-      spell[i].ty = g.oy + g.pts[i][1] * g.scale;
+      const jx = (Math.random() - 0.5) * 1.8;
+      const jy = (Math.random() - 0.5) * 1.8;
+      spell[i].tx = g.ox + g.pts[i][0] * g.scale + jx;
+      spell[i].ty = g.oy + g.pts[i][1] * g.scale + jy;
       spell[i].delay = Math.random() * 0.25;
     }
     spellState = 'forming';
