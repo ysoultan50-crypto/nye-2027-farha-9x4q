@@ -372,10 +372,12 @@ h2{
   border-start-start-radius:5px;
   box-shadow:0 1px 2px rgba(0,0,0,.25);
 }
-.msg.final{
-  background:linear-gradient(160deg,#2b2313,#1c1a12);
-  color:#f8e9c8;border:1px solid rgba(246,200,106,.28);
-  border-start-start-radius:15px;
+.msg.big{
+  background:linear-gradient(160deg,#3a2d12,#241d0f);
+  color:#ffd98a;border:1px solid rgba(246,200,106,.38);
+  font-size:19px;font-weight:700;line-height:1.75;
+  padding:13px 16px;max-width:86%;
+  box-shadow:0 2px 16px rgba(246,200,106,.10);
 }
 .msg.img{padding:4px;background:#144d3c;overflow:hidden}
 .msg.img img{display:block;width:100%;max-width:255px;height:auto;border-radius:11px;filter:grayscale(1) contrast(1.02)}
@@ -435,10 +437,12 @@ h2{
   border-start-start-radius:5px;
   box-shadow:0 1px 2px rgba(0,0,0,.25);
 }
-.msg.final{
-  background:linear-gradient(160deg,#2b2313,#1c1a12);
-  color:#f8e9c8;border:1px solid rgba(246,200,106,.28);
-  border-start-start-radius:15px;
+.msg.big{
+  background:linear-gradient(160deg,#3a2d12,#241d0f);
+  color:#ffd98a;border:1px solid rgba(246,200,106,.38);
+  font-size:19px;font-weight:700;line-height:1.75;
+  padding:13px 16px;max-width:86%;
+  box-shadow:0 2px 16px rgba(246,200,106,.10);
 }
 .msg.img{padding:4px;background:#144d3c;overflow:hidden}
 .msg.img img{display:block;width:100%;max-width:255px;height:auto;border-radius:11px;filter:grayscale(1) contrast(1.02)}
@@ -849,15 +853,17 @@ h2{
   document.querySelectorAll('#media img').forEach(im => { MEDIA[im.dataset.k] = im.getAttribute('src'); });
 
   const CHAT = [
-    { t: 'text', s: 'انتي مش نسائي الأربعة…' },
-    { t: 'text', s: 'انتي عندي بمقام جميع نساء الأرض.' },
-    { t: 'text', s: 'عمري الحقيقي ابتدا وياك.' },
+    { t: 'text', s: 'كل سنة وانتي بخير يا فراولة.' },
+    { t: 'text', s: 'قعدت أفكر أقولك إيه، وكل اللي كتبته طلع كلام كتير.' },
+    { t: 'text', s: 'فخليني أقولك الحقيقة بس.' },
+    { t: 'text', s: 'أنا السنة دي كنت مخنوق وزهقان، وجيتي انتي وخلّيتي الدنيا ليها طعم تاني.' },
+    { t: 'text', s: 'وبقيت بستنى أتكلم معاكي، والحاجات الصغيرة بقت تفرحني بسببتك.' },
     { t: 'img', k: 'close' },
-    { t: 'text', s: 'أنا مش بعرف أحكي، فمش هطول عليكي.' },
-    { t: 'text', s: 'بس عايزك تعرفي إن السنة دي، أنا مش خايف منها.' },
-    { t: 'text', s: 'خايف من حاجة واحدة بس: إنها تعدي وأنا مش معاكي فيها.' },
+    { t: 'text', s: 'انتي عندي مش نسائي الأربعة.', fast: true },
+    { t: 'text', s: 'انتي عندي بجميع نساء الأرض.', fast: true, big: true },
+    { t: 'text', s: 'انتي دنيتي وحياتي كلها، وده أقل حاجة ممكن أوصفك بيها.', fast: true },
     { t: 'img', k: 'pair' },
-    { t: 'text', s: 'كل سنة وانتي بخير يا فراولة.', final: true }
+    { t: 'text', s: 'كل سنة وانتي بخير، وأنا مستني السنة اللي جاية عشان أعيشها معاكي.' }
   ];
 
   let chatStarted = false;
@@ -877,11 +883,11 @@ h2{
       typing.innerHTML = '<span></span><span></span><span></span>';
       chatBody.appendChild(typing);
       chatScroll();
-      const wait = reduce ? 300 : 950 + Math.random() * 550;
+      const wait = reduce ? 300 : (m.fast ? 430 + Math.random() * 180 : 950 + Math.random() * 550);
       setTimeout(() => {
         typing.remove();
         const el = document.createElement('div');
-        el.className = 'msg out' + (m.final ? ' final' : '') + (m.t === 'img' ? ' img' : '');
+        el.className = 'msg out' + (m.big ? ' big' : '') + (m.t === 'img' ? ' img' : '');
         if (m.t === 'img') {
           const im = new Image();
           im.src = MEDIA[m.k] || '';
@@ -894,7 +900,7 @@ h2{
         chatBody.appendChild(el);
         chatScroll();
         i++;
-        if (i < CHAT.length) setTimeout(step, reduce ? 300 : 780 + Math.random() * 420);
+        if (i < CHAT.length) setTimeout(step, reduce ? 300 : (m.fast ? 260 + Math.random() * 140 : 780 + Math.random() * 420));
       }, wait);
     };
     setTimeout(step, reduce ? 300 : 700);
