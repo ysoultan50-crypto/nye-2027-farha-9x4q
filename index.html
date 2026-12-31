@@ -461,7 +461,7 @@ h2{
   let W = 0, H = 0, dpr = 1;
   let stars = [];          // نجوم الخلفية
   let spell = [];          // نجوم الاسم
-  const SPELL_N = 900;     // عدد نجوم الاسم (الكلمة التانية بتاخدهم كلهم)
+  const SPELL_N = 1500;     // عدد نجوم الاسم (الكلمة التانية بتاخدهم كلهم)
   let spellState = 'off';  // off | forming | hold | fade
   let spellAlpha = 1;
   let spellHold = 1.9;
@@ -497,7 +497,7 @@ h2{
     }
   }
 
-  function namePoints(word, wanted) {
+  function namePoints(word, wanted, stepIn) {
     const c = document.createElement('canvas');
     const w = 760, h = 340;
     c.width = w; c.height = h;
@@ -510,7 +510,7 @@ h2{
     g.fillText(word, w / 2, h / 2 + 6);
     const data = g.getImageData(0, 0, w, h).data;
     const pts = [];
-    const step = 4;
+    const step = stepIn || 4;
     for (let y = 0; y < h; y += step) {
       for (let x = 0; x < w; x += step) {
         if (data[(y * w + x) * 4 + 3] > 140) pts.push([x, y]);
@@ -518,7 +518,8 @@ h2{
     }
     if (!pts.length) return null;
     const out = [];
-    for (let i = 0; i < wanted; i++) out.push(pts[Math.floor(i * pts.length / wanted)]);
+    const n = Math.min(wanted, pts.length);
+    for (let i = 0; i < n; i++) out.push(pts[Math.floor(i * pts.length / n)]);
     return { pts: out, w, h };
   }
 
@@ -584,26 +585,37 @@ h2{
       if (p[1] < minY) minY = p[1];
       if (p[1] > maxY) maxY = p[1];
     }
-    const bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
+    const bw0 = Math.max(1, maxX - minX), bh0 = Math.max(1, maxY - minY);
+    const s0 = Math.min((W * widthFrac) / bw0, (H * 0.26) / bh0);
+    const step2 = Math.min(9, Math.max(3, Math.round(3.4 / s0)));
+    const res2 = namePoints(word, count || SPELL_N, step2) || res;
+    let aX = 1e9, aY = 1e9, bX = -1e9, bY = -1e9;
+    for (const p of res2.pts) {
+      if (p[0] < aX) aX = p[0];
+      if (p[0] > bX) bX = p[0];
+      if (p[1] < aY) aY = p[1];
+      if (p[1] > bY) bY = p[1];
+    }
+    const bw = Math.max(1, bX - aX), bh = Math.max(1, bY - aY);
     const scale = Math.min((W * widthFrac) / bw, (H * 0.26) / bh);
     return {
-      pts: res.pts,
+      pts: res2.pts,
       scale,
-      ox: (W - bw * scale) / 2 - minX * scale,
-      oy: (H - bh * scale) / 2 - H * 0.03 - minY * scale
+      ox: (W - bw * scale) / 2 - aX * scale,
+      oy: (H - bh * scale) / 2 - H * 0.03 - aY * scale
     };
   }
 
   /* نفس النجوم تسيب «فرحة» وتعيد التكوين على كلمة تانية */
   function morphName(word, hold) {
-    const g = wordLayoutFit(word, 0.80);
+    const g = wordLayoutFit(word, 0.86);
     if (!g || !spell.length) return;
     for (let i = 0; i < spell.length; i++) {
       const jx = (Math.random() - 0.5) * 1.8;
       const jy = (Math.random() - 0.5) * 1.8;
       spell[i].tx = g.ox + g.pts[i][0] * g.scale + jx;
       spell[i].ty = g.oy + g.pts[i][1] * g.scale + jy;
-      spell[i].r = (spell[i].r0 || spell[i].r) * 0.8;
+      spell[i].r = (spell[i].r0 || spell[i].r) * 0.72;
       spell[i].delay = Math.random() * 0.25;
     }
     spellState = 'forming';
